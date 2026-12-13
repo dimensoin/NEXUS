@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#050912">
+<meta name="color-scheme" content="dark">
+<title>NEXUS — Personal AI Command Center</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23081020'/%3E%3Cpath d='M10 22V10l12 12V10' fill='none' stroke='%2333c6ee' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+/* ==========================================================================
+   NEXUS v1.0 — Design tokens
+   ========================================================================== */
+:root{
+  --bg:#050912; --solid:#0b1321;
+  --surface:rgba(14,22,36,.80); --surface-2:rgba(22,33,54,.72);
+  --line:rgba(140,175,220,.12); --line-2:rgba(140,175,220,.22);
+  --text:#e9eff8; --muted:#93a4bc; --dim:#65748d;
+  --accent:#33c6ee; --accent-2:#7adcf5; --accent-ink:#04141c;
+  --accent-soft:rgba(51,198,238,.11); --accent-line:rgba(51,198,238,.38);
+  --ok:#3ddc97; --warn:#f5b942; --bad:#f4727c; --plan:#8ea2ff;
+  --r-lg:18px; --r-md:12px; --r-sm:8px;
+  --nav-h:64px; --topbar-h:58px;
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--font);font-size:15px;line-height:1.5;color:var(--text);background:var(--bg);overflow-x:hidden}
+body.modal-open{overflow:hidden}
+body.kb-open{--nav-h:0px}
+.ambient{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(900px 520px at 88% -8%,rgba(51,198,238,.10),transparent 62%),radial-gradient(760px 560px at -8% 108%,rgba(52,84,170,.16),transparent 62%)}
+.ambient::after{content:"";position:absolute;inset:0;
+  background-image:linear-gradient(rgba(140,175,220,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(140,175,220,.04) 1px,transparent 1px);
+  background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse 70% 55% at 50% 0%,#000,transparent 75%);mask-image:radial-gradient(ellipse 70% 55% at 50% 0%,#000,transparent 75%)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(22px,4.6vw,30px);line-height:1.15;letter-spacing:-.02em;font-weight:650}
+h2{font-size:16px;font-weight:620;letter-spacing:-.005em}
+h3{font-size:16px;font-weight:600}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.muted{color:var(--muted)} .dim{color:var(--dim)}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ic.sm{width:17px;height:17px}
+
+/* ---------- Boot ---------- */
+#boot{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s ease,visibility .35s;
+  animation:bootFail .01s 3s forwards}
+#boot.done{opacity:0;visibility:hidden}
+#boot .logo{width:60px;height:60px}
+#boot p{font-size:13px;color:var(--muted);letter-spacing:.04em}
+.boot-bar{width:140px;height:3px;border-radius:3px;background:var(--line);overflow:hidden}
+.boot-bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;animation:boot .9s cubic-bezier(.4,0,.2,1) forwards;transform:scaleX(0)}
+@keyframes boot{to{transform:scaleX(1)}}
+@keyframes bootFail{to{opacity:0;visibility:hidden}}
+
+/* ---------- Shell ---------- */
+.app{display:flex;min-height:100vh;min-height:100dvh}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.sidebar{display:none}
+.topbar{position:sticky;top:0;z-index:20;height:var(--topbar-h);display:flex;align-items:center;gap:12px;padding:0 16px;
+  background:rgba(5,9,18,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topbar .logo{width:30px;height:30px}
+.crumb{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);min-width:0}
+.crumb b{color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumb .sep{color:var(--dim)}
+.crumb .brand-m{font-weight:700;letter-spacing:.14em;font-size:12px;color:var(--text)}
+.top-spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:rgba(255,255,255,.02);font-size:12px;color:var(--muted);white-space:nowrap}
+#view{width:100%;max-width:1180px;margin:0 auto;padding:18px 16px calc(var(--nav-h) + var(--safe-b) + 28px)}
+#view.enter{animation:rise .34s cubic-bezier(.2,.7,.2,1)}
+#view.fill{height:calc(100vh - var(--topbar-h) - var(--nav-h) - var(--safe-b));height:calc(100dvh - var(--topbar-h) - var(--nav-h) - var(--safe-b));padding-bottom:12px;display:flex;flex-direction:column}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* Bottom nav (mobile) */
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(6,1fr);
+  height:calc(var(--nav-h) + var(--safe-b));padding-bottom:var(--safe-b);background:rgba(7,12,22,.96);border-top:1px solid var(--line)}
+body.kb-open .bottom-nav{display:none}
+.bottom-nav a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10.5px;color:var(--muted);min-height:56px;transition:color .2s}
+.bottom-nav a::before{content:"";position:absolute;top:0;left:30%;right:30%;height:2px;border-radius:0 0 3px 3px;background:var(--accent);transform:scaleX(0);transition:transform .25s}
+.bottom-nav a[aria-current="page"]{color:var(--accent)}
+.bottom-nav a[aria-current="page"]::before{transform:scaleX(1)}
+
+/* Sidebar (tablet = rail, desktop = full) */
+.brand{display:flex;align-items:center;gap:12px;padding:6px 8px 18px}
+.brand .logo{width:38px;height:38px;flex:none}
+.brand-text{display:none;line-height:1.15}
+.brand-text b{display:block;font-size:17px;letter-spacing:.2em;font-weight:700}
+.brand-text small{font-size:11.5px;color:var(--muted);letter-spacing:.04em}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav a{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 4px;border-radius:14px;font-size:10.5px;color:var(--muted);transition:background .2s,color .2s}
+.nav a:hover{color:var(--text);background:rgba(255,255,255,.035)}
+.nav a[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+.nav a[aria-current="page"]::before{content:"";position:absolute;left:-12px;top:22%;bottom:22%;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.side-foot{margin-top:auto;padding:12px 6px 4px;font-size:11px;color:var(--dim);display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center}
+.side-foot .row{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.side-foot .txt{display:none}
+
+@media (min-width:720px){
+  :root{--nav-h:0px;--topbar-h:60px}
+  .sidebar{display:flex;flex-direction:column;width:92px;flex:none;position:sticky;top:0;height:100vh;height:100dvh;padding:18px 12px 16px;border-right:1px solid var(--line);background:rgba(6,11,20,.7)}
+  .bottom-nav{display:none}
+  .topbar{padding:0 28px}
+  .topbar .logo,.crumb .brand-m,.crumb .sep.first{display:none}
+  #view{padding:26px 28px 40px}
+  #view.fill{height:calc(100dvh - var(--topbar-h));padding-bottom:24px}
+}
+@media (min-width:1100px){
+  .sidebar{width:252px;padding:22px 16px 18px}
+  .brand-text{display:block}
+  .brand{padding:6px 10px 22px}
+  .nav a{flex-direction:row;gap:14px;padding:12px 14px;font-size:14px;font-weight:500}
+  .nav a[aria-current="page"]::before{left:-16px}
+  .side-foot{align-items:flex-start;text-align:left;padding:12px 10px 4px}
+  .side-foot .txt{display:inline}
+}
+
+/* ---------- Primitives ---------- */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.page-head .sub{margin-top:6px;color:var(--muted);font-size:14px}
+.head-actions{display:flex;gap:10px;flex-wrap:wrap}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:var(--r-md);border:1px solid var(--line-2);background:var(--surface-2);font-size:14px;font-weight:550;transition:background .2s,border-color .2s,transform .12s,opacity .2s;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn[disabled]{opacity:.55;pointer-events:none}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:650}
+.btn-danger{background:rgba(244,114,124,.14);border-color:rgba(244,114,124,.5);color:#ffb3b9}
+.btn-ghost{background:transparent}
+.btn-icon{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-md);border:1px solid transparent;background:transparent;color:var(--muted);transition:background .2s,color .2s}
+.btn-icon.sm{width:40px;height:40px}
+@media (hover:hover){
+  .btn:hover{border-color:var(--accent-line);background:rgba(34,50,78,.8)}
+  .btn-primary:hover{background:var(--accent-2);border-color:var(--accent-2)}
+  .btn-danger:hover{background:rgba(244,114,124,.24)}
+  .btn-icon:hover{background:rgba(255,255,255,.06);color:var(--text)}
+  .btn-icon.del:hover{color:var(--bad)}
+}
+.input{width:100%;min-height:44px;padding:10px 14px;border-radius:var(--r-md);border:1px solid var(--line-2);background:rgba(4,8,16,.6);color:var(--text);font:inherit;font-size:16px;transition:border-color .2s,box-shadow .2s}
+.input::placeholder{color:var(--dim)}
+.input:focus{outline:none;border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft)}
+select.input{appearance:none;-webkit-appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.5 5 5 5-5' fill='none' stroke='%2393a4bc' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+select.input option{background:#0b1321;color:var(--text)}
+.textarea{resize:vertical;min-height:110px;line-height:1.55}
+input[type=date].input{color-scheme:dark}
+.field{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
+.field label{font-size:13px;color:var(--muted);font-weight:500}
+.field .req{color:var(--accent);margin-left:3px}
+.range-row{display:flex;align-items:center;gap:14px;min-height:44px}
+.range-row input{flex:1;accent-color:var(--accent);height:28px}
+.range-row output{width:48px;text-align:right;font-variant-numeric:tabular-nums;color:var(--accent-2);font-weight:600}
+
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:600;letter-spacing:.01em;border:1px solid var(--line-2);color:var(--muted);background:rgba(255,255,255,.02);white-space:nowrap}
+.b-ok,.st-active{color:var(--ok);border-color:rgba(61,220,151,.35);background:rgba(61,220,151,.08)}
+.b-warn,.st-hold,.p-medium{color:var(--warn);border-color:rgba(245,185,66,.35);background:rgba(245,185,66,.08)}
+.b-plan,.st-planning{color:var(--plan);border-color:rgba(142,162,255,.35);background:rgba(142,162,255,.08)}
+.st-done{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft)}
+.p-high{color:var(--bad);border-color:rgba(244,114,124,.38);background:rgba(244,114,124,.08)}
+.p-low{color:var(--muted)}
+.b-off{color:var(--dim)}
+
+.bar{height:6px;border-radius:6px;background:rgba(140,175,220,.13);overflow:hidden;flex:1}
+.bar>i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .5s cubic-bezier(.2,.7,.2,1)}
+
+.dot{position:relative;width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+.dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.plan{background:var(--plan)} .dot.bad{background:var(--bad)}
+.dot.pulse::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;animation:ping 2.4s ease-out infinite}
+@keyframes ping{0%{transform:scale(1);opacity:.55}80%,100%{transform:scale(2.8);opacity:0}}
+
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:34px 16px;color:var(--muted);border:1px dashed var(--line-2);border-radius:var(--r-lg)}
+.empty b{color:var(--text);font-weight:600}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;min-height:40px;padding:0 15px;border-radius:999px;border:1px solid var(--line-2);background:transparent;color:var(--muted);font-size:13.5px;font-weight:500;transition:all .2s}
+.chip[aria-pressed="true"]{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft)}
+@media (hover:hover){.chip:hover{color:var(--text);border-color:var(--accent-line)}}
+.seg{display:inline-flex;padding:3px;border-radius:14px;border:1px solid var(--line-2);background:rgba(4,8,16,.5)}
+.seg button{min-height:38px;padding:0 16px;border:0;background:transparent;color:var(--muted);border-radius:11px;font-size:13.5px;font-weight:550;transition:all .2s}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+
+/* ---------- Dashboard ---------- */
+.dash{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.dash>*,.dash-grid>*,.hero>*,.prof-grid>*{min-width:0}
+.cmd .input{min-width:0}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;padding:22px;background:linear-gradient(135deg,rgba(51,198,238,.075),transparent 48%),var(--surface)}
+.hero h1{font-size:clamp(26px,6.4vw,40px);margin:12px 0 8px;font-weight:600;letter-spacing:-.03em}
+.hero .lead{color:var(--muted);max-width:52ch}
+.cmd{display:flex;gap:10px;margin-top:18px}
+.cmd .input{flex:1}
+.sys-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.sys-chips .pill{height:32px}
+.clock{display:flex;align-items:baseline;gap:4px;font-variant-numeric:tabular-nums;line-height:1}
+.clock #clock{font-size:clamp(46px,13vw,72px);font-weight:300;letter-spacing:-.04em}
+.clock #clockSec{font-size:clamp(18px,4vw,24px);color:var(--accent);font-weight:400}
+.date{margin-top:10px;color:var(--text);font-size:15px}
+.hero-meta{margin-top:16px;display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:12.5px}
+.hero-meta b{display:block;color:var(--muted);font-weight:550;font-size:13px}
+.qa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.qa button{display:flex;align-items:center;gap:12px;min-height:64px;padding:12px 14px;text-align:left;border-radius:var(--r-lg);border:1px solid var(--line);background:var(--surface);transition:border-color .2s,background .2s,transform .12s}
+.qa button:active{transform:scale(.98)}
+@media (hover:hover){.qa button:hover{border-color:var(--accent-line);background:rgba(20,32,52,.85)}}
+.qa .qi{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--accent-soft);color:var(--accent);flex:none}
+.qa b{display:block;font-size:14px;font-weight:600;line-height:1.25}
+.qa small{display:block;color:var(--dim);font-size:12px;line-height:1.3;margin-top:2px}
+.dash-grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);grid-template-areas:"proj" "task" "act"}
+.g-proj{grid-area:proj}.g-task{grid-area:task}.g-act{grid-area:act}
+.link-more{font-size:13px;color:var(--accent);font-weight:550;padding:8px 0}
+.mini-proj{display:block;padding:12px 0;border-top:1px solid var(--line)}
+.mini-proj:first-of-type{border-top:0;padding-top:2px}
+.mini-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.mini-top b{font-weight:600;font-size:14.5px}
+.prog-row{display:flex;align-items:center;gap:12px}
+.prog-row span{font-size:12.5px;color:var(--muted);width:40px;text-align:right;font-variant-numeric:tabular-nums}
+.ring-wrap{display:flex;align-items:center;gap:18px;margin-bottom:16px}
+.ring{position:relative;width:104px;height:104px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:7}
+.ring .tr{stroke:rgba(140,175,220,.13)}
+.ring .pg{stroke:var(--accent);stroke-linecap:round;transition:stroke-dasharray .6s cubic-bezier(.2,.7,.2,1)}
+.ring .ctr{position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.ring .ctr small{display:block;font-size:11px;color:var(--dim);font-weight:400;text-align:center;margin-top:-2px}
+.stats{display:grid;gap:8px;flex:1}
+.stat{display:flex;justify-content:space-between;font-size:13.5px;color:var(--muted)}
+.stat b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.stat.late b{color:var(--bad)}
+.up{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+.up .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up .d{font-size:12px;color:var(--muted);white-space:nowrap}
+.up .d.late{color:var(--bad)} .up .d.today{color:var(--warn)}
+.sub-h{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:2px 0 4px}
+.timeline{list-style:none;margin:0;padding:0}
+.timeline li{display:flex;gap:12px;padding:10px 0;position:relative}
+.timeline li:not(:last-child)::before{content:"";position:absolute;left:4px;top:26px;bottom:-6px;width:1px;background:var(--line)}
+.timeline .dot{margin-top:7px}
+.timeline .tx{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}
+.timeline time{font-size:12px;color:var(--dim);white-space:nowrap;margin-top:2px}
+.k-task{background:var(--accent)}.k-project{background:var(--plan)}.k-note{background:var(--warn)}.k-system{background:var(--dim)}.k-chat{background:var(--ok)}
+@media (min-width:720px){
+  .hero{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);padding:28px;gap:30px}
+  .hero-right{border-left:1px solid var(--line);padding-left:30px;display:flex;flex-direction:column;justify-content:center}
+  .qa{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (min-width:980px){
+  .dash-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-areas:"proj task" "act task";align-items:start}
+}
+
+/* ---------- Command Center ---------- */
+.chat-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.chat-head .sub{color:var(--muted);font-size:13.5px;margin-top:4px}
+.sim-note{display:flex;gap:11px;align-items:flex-start;padding:11px 14px;margin-bottom:12px;border-radius:var(--r-md);border:1px solid rgba(245,185,66,.32);background:rgba(245,185,66,.07);color:#f1d08c;font-size:13px;line-height:1.45}
+.sim-note .ic{color:var(--warn);margin-top:1px}
+.chat-panel{flex:1 0 400px;min-height:400px;display:flex;flex-direction:column;padding:0;overflow:hidden}
+#view.fill{overflow-y:auto;overscroll-behavior:contain}
+#view.fill>*{flex:none}
+#view.fill>.chat-panel{flex:1 0 400px}
+.msgs{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 16px;display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth}
+.msg{display:flex;flex-direction:column;gap:6px;max-width:88%}
+.msg.user{align-self:flex-end;align-items:flex-end}
+.msg.nexus{align-self:flex-start}
+.msg-meta{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--dim)}
+.msg-meta b{font-weight:650;letter-spacing:.12em;color:var(--muted);font-size:11px}
+.tag-sim{padding:1px 7px;border-radius:999px;border:1px solid rgba(245,185,66,.35);color:var(--warn);font-size:10px;letter-spacing:.08em;font-weight:600}
+.bubble{padding:11px 15px;border-radius:16px;font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+.user .bubble{background:var(--accent-soft);border:1px solid var(--accent-line);border-bottom-right-radius:5px}
+.nexus .bubble{background:var(--surface-2);border:1px solid var(--line);border-bottom-left-radius:5px}
+.nexus .bubble.err{border-color:rgba(244,114,124,.4)}
+.bubble strong{color:var(--accent-2);font-weight:600}
+.typing{display:inline-flex;gap:5px;padding:6px 2px}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--accent);opacity:.3;animation:blink 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.18s}.typing i:nth-child(3){animation-delay:.36s}
+@keyframes blink{0%,70%,100%{opacity:.25}35%{opacity:1}}
+.chat-empty{margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:10px}
+.chat-empty .logo{width:54px;height:54px;margin-bottom:6px}
+.chat-empty p{color:var(--muted);max-width:42ch;font-size:14px}
+.chat-empty .chips{justify-content:center;margin-top:10px}
+.composer{display:flex;gap:10px;align-items:flex-end;padding:12px;border-top:1px solid var(--line);background:rgba(6,11,20,.55)}
+.composer textarea{flex:1;min-height:46px;max-height:140px;resize:none;line-height:1.45;padding-top:11px}
+.composer .btn-primary{width:46px;min-width:46px;height:46px;padding:0;border-radius:14px}
+@media (min-width:720px){.msg{max-width:72%}.msgs{padding:24px}.composer{padding:14px 18px}}
+
+/* ---------- Projects / Notes / Tasks ---------- */
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.proj{display:flex;flex-direction:column;gap:12px;animation:rise .3s both}
+.proj-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.proj-top h3{overflow-wrap:anywhere}
+.desc{font-size:14px;color:var(--muted);flex:1;overflow-wrap:anywhere}
+.proj-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;margin-top:2px}
+.row-actions{display:flex;gap:2px;margin:-6px -8px -6px 0}
+
+.add-task{display:grid;gap:10px;margin-bottom:16px}
+.add-row{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.add-row .full{grid-column:1/-1}
+.task-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.task{display:flex;align-items:center;gap:6px;padding:8px 6px 8px 8px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--surface);animation:rise .28s both;transition:opacity .25s}
+.task.done{opacity:.6}
+.task.done .task-title{text-decoration:line-through;text-decoration-color:var(--dim)}
+.check{display:grid;place-items:center;width:44px;height:44px;flex:none;border:0;background:transparent}
+.check span{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;border:1.5px solid var(--line-2);color:transparent;transition:all .2s}
+.check[aria-checked="true"] span{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.task-main{flex:1;min-width:0;padding:4px 4px}
+.task-title{font-size:15px;font-weight:500;overflow-wrap:anywhere}
+.task-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:6px;font-size:12px;color:var(--muted)}
+.due{display:inline-flex;align-items:center;gap:5px}
+.due.late{color:var(--bad)}.due.today{color:var(--warn)}.due.soon{color:var(--accent-2)}
+.task-actions{display:flex;flex:none}
+.count-line{font-size:13px;color:var(--dim);margin:2px 2px 12px}
+
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.search{position:relative;flex:1;min-width:200px}
+.search .ic{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--dim);pointer-events:none}
+.search .input{padding-left:42px}
+.note{display:flex;flex-direction:column;gap:6px;padding:0;animation:rise .3s both}
+.note-open{display:flex;flex-direction:column;gap:10px;text-align:left;width:100%;padding:16px 16px 6px;border:0;background:transparent;border-radius:var(--r-lg) var(--r-lg) 0 0}
+.note-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.note-top time{font-size:12px;color:var(--dim)}
+.note-open h3{overflow-wrap:anywhere}
+.note-body{font-size:14px;color:var(--muted);white-space:pre-line;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.note .row-actions{padding:0 14px 8px;justify-content:flex-end;margin:0}
+.c-idea{color:var(--warn);border-color:rgba(245,185,66,.35);background:rgba(245,185,66,.08)}
+.c-project{color:var(--plan);border-color:rgba(142,162,255,.35);background:rgba(142,162,255,.08)}
+.c-ref{color:var(--ok);border-color:rgba(61,220,151,.35);background:rgba(61,220,151,.08)}
+.c-note{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft)}
+
+/* ---------- Profile ---------- */
+.prof-grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:980px){.prof-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.prof-grid .wide{grid-column:1/-1}}
+.kv{list-style:none;margin:0;padding:0}
+.kv li{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid var(--line)}
+.kv li:first-child{border-top:0;padding-top:2px}
+.kv .k{font-size:12px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+.kv .v{font-weight:550;margin-top:3px}
+.kv .n{font-size:12.5px;color:var(--muted);margin-top:3px}
+.kv .badge{margin-top:2px}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap}
+pre.code{margin:12px 0 0;padding:14px;border-radius:var(--r-md);background:rgba(3,6,12,.7);border:1px solid var(--line);color:#b9d4e6;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre}
+.form-inline{display:flex;gap:10px}
+.form-inline .input{flex:1}
+
+/* ---------- Modal & toast ---------- */
+.backdrop{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(2,5,10,.72);animation:fade .2s both}
+.backdrop.out{animation:fadeOut .16s both}
+.modal{width:100%;max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;background:var(--solid);border:1px solid var(--line-2);border-bottom:0;border-radius:22px 22px 0 0;animation:sheet .28s cubic-bezier(.2,.8,.2,1) both;padding-bottom:var(--safe-b)}
+.backdrop.out .modal{animation:sheetOut .16s both}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 4px 20px}
+.modal-head h2{font-size:17px}
+.modal-body{padding:10px 20px 4px;overflow-y:auto;overscroll-behavior:contain}
+.modal-foot{display:flex;gap:10px;justify-content:flex-end;padding:12px 20px 18px}
+.modal-foot .btn{flex:1}
+.confirm-text{color:var(--muted);line-height:1.6;margin-bottom:10px}
+@media (min-width:720px){
+  .backdrop{align-items:center;padding:24px}
+  .modal{max-width:480px;border-radius:20px;border-bottom:1px solid var(--line-2);animation:pop .22s cubic-bezier(.2,.8,.2,1) both}
+  .modal-foot .btn{flex:none;min-width:110px}
+}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes fadeOut{to{opacity:0}}
+@keyframes sheet{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes sheetOut{to{transform:translateY(30px);opacity:0}}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+#toasts{position:fixed;left:0;right:0;bottom:calc(var(--nav-h) + var(--safe-b) + 16px);z-index:80;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 16px}
+.toast{padding:11px 16px;border-radius:12px;background:#12203a;border:1px solid var(--accent-line);font-size:14px;box-shadow:0 8px 28px rgba(0,0,0,.45);animation:rise .25s both;max-width:420px}
+.toast.err{border-color:rgba(244,114,124,.5)}
+.toast.out{opacity:0;transform:translateY(6px);transition:all .25s}
+@media (min-width:720px){#toasts{bottom:24px}}
+
+/* ---------- Voice (v1.1) ---------- */
+.mic-pill{cursor:pointer;font-family:inherit;transition:border-color .2s,color .2s,background .2s}
+.mic-pill .dot{background:var(--dim)}
+.mic-pill[data-state="live"]{color:#ffc2c7;border-color:rgba(244,114,124,.55);background:rgba(244,114,124,.1)}
+.mic-pill[data-state="live"] .dot{background:var(--bad)}
+.mic-pill[data-state="live"] .dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;animation:ping 1.6s ease-out infinite}
+.mic-pill[data-state="armed"] .dot{background:var(--accent)}
+.mic-pill[data-state="paused"] .dot{background:var(--warn)}
+.mic-pill[data-state="error"]{border-color:rgba(244,114,124,.5)}
+.mic-pill[data-state="error"] .dot{background:var(--bad)}
+@media (max-width:719px){#topStatus{display:none}.pill{padding:0 10px;gap:6px}.crumb .brand-m,.crumb .sep{display:none}}
+
+.vdock{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:center;padding:12px 14px;margin-bottom:12px;border-radius:var(--r-lg);border:1px solid var(--line);background:linear-gradient(135deg,rgba(51,198,238,.06),transparent 55%),var(--surface);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);transition:border-color .3s}
+.vdock[data-state="listening"]{border-color:var(--accent-line)}
+.vdock[data-state="error"]{border-color:rgba(244,114,124,.45)}
+.vorb{--sz:52px;width:var(--sz);height:var(--sz);padding:0;border:0;border-radius:50%;background:transparent;display:grid;place-items:center;transition:width .3s,height .3s}
+.vdock[data-on="true"] .vorb{--sz:92px}
+.vorb canvas{width:100%;height:100%;display:block}
+.vinfo{min-width:0}
+.vrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.vstatus{font-size:13px;font-weight:700;letter-spacing:.2em;color:var(--muted)}
+.vdock[data-state="standby"] .vstatus{color:var(--accent)}
+.vdock[data-state="listening"] .vstatus,.vdock[data-state="speaking"] .vstatus{color:var(--accent-2)}
+.vdock[data-state="processing"] .vstatus{color:var(--plan)}
+.vdock[data-state="error"] .vstatus{color:var(--bad)}
+.vmic{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+.vmic .dot{background:var(--dim)}
+.vmic[data-live="true"]{color:#ffc2c7}
+.vmic[data-live="true"] .dot{background:var(--bad)}
+.vmic[data-live="true"] .dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;animation:ping 1.6s ease-out infinite}
+.vsub{font-size:13px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.vtrans{font-size:14px;color:var(--text);margin-top:6px;min-height:0;overflow-wrap:anywhere}
+.vtrans:empty{display:none}
+.vtrans.interim{color:var(--muted);font-style:italic}
+.vctl{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.vdock[data-on="false"] .vctl .only-on,.vdock[data-on="true"] .vctl .only-off{display:none}
+.vdock[data-on="false"] .vtrans{display:none}
+.vswitch{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 4px 0 0;border:0;background:transparent;color:var(--text);font-size:14px;font-weight:550}
+.vswitch .trk{position:relative;width:46px;height:26px;border-radius:999px;background:rgba(140,175,220,.18);border:1px solid var(--line-2);transition:background .2s,border-color .2s}
+.vswitch .trk::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:transform .22s cubic-bezier(.2,.8,.2,1),background .2s}
+.vswitch[aria-checked="true"] .trk{background:var(--accent-soft);border-color:var(--accent-line)}
+.vswitch[aria-checked="true"] .trk::after{transform:translateX(20px);background:var(--accent)}
+.vswitch[disabled]{opacity:.5;pointer-events:none}
+.verr{grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;padding:11px 14px;border-radius:var(--r-md);border:1px solid rgba(244,114,124,.4);background:rgba(244,114,124,.07);color:#ffc2c7;font-size:13px;line-height:1.5}
+.verr[hidden]{display:none}
+.verr.info{border-color:rgba(245,185,66,.32);background:rgba(245,185,66,.07);color:#f1d08c}
+@media (max-width:719px){.vdock[data-on="false"] .vsub{font-size:12.5px}.verr{font-size:12.5px;padding:9px 12px}.sim-note{font-size:12.5px;padding:9px 12px}}
+.vnote{grid-column:1/-1;font-size:12px;color:#f1d08c;line-height:1.45}
+.verr .acts{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+.verr .btn{min-height:40px;font-size:13px}
+.tag-voice{padding:1px 7px;border-radius:999px;border:1px solid var(--accent-line);color:var(--accent);font-size:10px;letter-spacing:.08em;font-weight:600}
+@media (min-width:720px){
+  .vdock{padding:14px 18px;gap:8px 18px}
+  .vdock[data-on="true"] .vorb{--sz:116px}
+}
+.vset .grid2{display:grid;gap:12px 16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:720px){.vset .grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.vset h3{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600;margin:20px 0 10px}
+.vset .field{margin-bottom:0}
+.vset .check-row{display:flex;gap:12px;align-items:flex-start;min-height:44px;padding:6px 0;font-size:14px}
+.vset .check-row input{width:22px;height:22px;margin-top:2px;accent-color:var(--accent);flex:none}
+.vset .check-row small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.diag{list-style:none;margin:0;padding:0}
+.diag li{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.diag li:first-child{border-top:0}
+.diag .n{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+details.tech{margin-top:14px;border:1px solid var(--line);border-radius:var(--r-md);padding:0 14px}
+details.tech summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:550;font-size:14px;list-style:none}
+details.tech summary::-webkit-details-marker{display:none}
+details.tech[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+details.tech p,details.tech li{font-size:13.5px;color:var(--muted);line-height:1.6}
+details.tech ul{margin:6px 0 14px;padding-left:18px}
+.warn-box{padding:11px 14px;border-radius:var(--r-md);border:1px solid rgba(245,185,66,.32);background:rgba(245,185,66,.07);color:#f1d08c;font-size:13px;line-height:1.5;margin-bottom:12px}
+.consent-list{margin:0 0 12px;padding-left:18px;color:var(--muted);font-size:14px;line-height:1.6}
+.consent-list li{margin-bottom:6px}
+.consent-list b{color:var(--text);font-weight:600}
+
+noscript{display:block;padding:40px;text-align:center}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div class="ambient" aria-hidden="true"></div>
+
+<!-- Icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 32 32"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="rgba(51,198,238,.09)" stroke="rgba(51,198,238,.55)" stroke-width="1.2"/><path d="M10 22V10l12 12V10" fill="none" stroke="#7adcf5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-6l-4.5 4v-4H7a3 3 0 0 1-3-3z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-task" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 0 7.5 23H19v-5"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2.5v3M15 2.5v3M9 18.5v3M15 18.5v3M2.5 9h3M2.5 15h3M18.5 9h3M18.5 15h3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 20h14"/></symbol>
+    <symbol id="i-tick" viewBox="0 0 24 24"><path d="m5.5 12.5 4.5 4.5 8.5-9.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  </defs>
+</svg>
+
+<div id="boot" role="status" aria-live="polite">
+  <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-logo"/></svg>
+  <div class="boot-bar"><i></i></div>
+  <p>Menginisialisasi antarmuka…</p>
+</div>
+
+<noscript>NEXUS membutuhkan JavaScript untuk berjalan. Aktifkan JavaScript di browser Anda.</noscript>
+
+<div class="app">
+  <aside class="sidebar" aria-label="Navigasi utama">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-logo"/></svg>
+      <div class="brand-text"><b>NEXUS</b><small>Personal Command Center</small></div>
+    </div>
+    <nav class="nav" id="sideNav" aria-label="Halaman"></nav>
+    <div class="side-foot">
+      <div class="row"><span class="dot ok pulse"></span><span class="txt">Core UI online</span></div>
+      <div><span id="storageLabel">Data lokal</span><span class="txt"> · v1.1</span></div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-logo"/></svg>
+      <div class="crumb"><span class="brand-m">NEXUS</span><span class="sep first">›</span><b id="pageTitle">Dashboard</b></div>
+      <div class="top-spacer"></div>
+      <button type="button" class="pill mic-pill" id="micPill" data-act="mic-pill" data-state="off" aria-label="Status mikrofon: mati"><span class="dot" id="micDot"></span><span id="micPillText">Mic mati</span></button>
+      <div class="pill" title="Antarmuka berjalan normal. Model AI belum terhubung."><span class="dot ok pulse"></span><span id="topStatus">Online</span></div>
+    </header>
+    <main id="view" tabindex="-1" aria-live="off"></main>
+  </div>
+</div>
+
+<nav class="bottom-nav" id="bottomNav" aria-label="Navigasi mobile"></nav>
+<div id="modalRoot"></div>
+<div id="toasts" aria-live="polite"></div>
+<div class="sr-only" id="announcer" aria-live="polite"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script src="voice.js"></script>
+<script>
+"use strict";
+/* Jika voice.js tidak ikut diunggah, NEXUS tetap berjalan dengan fitur teks saja. */
+if(typeof Voice==='undefined'){
+  const base={on:false,state:'off',micLive:false,speaking:false,
+    chip:()=>'<span class="pill"><span class="dot"></span>Voice · voice.js tidak ditemukan</span>',
+    dockHTML:()=>'<div class="sim-note" role="note"><span>Modul <b>voice.js</b> tidak ditemukan di folder yang sama dengan index.html, sehingga Voice dinonaktifkan. Fitur teks tetap berfungsi.</span></div>',
+    summary:()=>({badge:'Modul tidak ada',cls:'b-off',note:'voice.js tidak ditemukan.'}),
+    statusText:l=>l==='en'?'Voice: **module missing** (voice.js)':'Voice: **modul tidak ditemukan** (voice.js)',
+    settingsHTML:()=>'<div class="panel-head"><h2>Voice Assistant</h2><span class="badge b-off">Modul tidak ada</span></div><p class="muted">Letakkan <code>voice.js</code> di folder yang sama dengan <code>index.html</code>.</p>',
+    isVoice:()=>false};
+  window.Voice=new Proxy(base,{get:(t,k)=>k in t?t[k]:()=>''});
+}
+/* ==========================================================================
+   NEXUS v1.0 — Application script
+   Sections: utils · state/storage · data ops · NexusAI (provider layer) ·
+             UI helpers (modal/toast) · views · routing · events
+   ========================================================================== */
+
+/* ---------- Utils ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>ymd(new Date());
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const parseYmd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const dayDiff=s=>{const t=new Date();return Math.round((parseYmd(s)-new Date(t.getFullYear(),t.getMonth(),t.getDate()))/864e5)};
+const fmtDate=s=>parseYmd(s).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
+const fmtDT=ts=>new Date(ts).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const fmtTime=ts=>new Date(ts).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+const ic=(n,c='')=>`<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const fmtMsg=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>');
+function timeAgo(ts){
+  const s=(Date.now()-ts)/1000;
+  if(s<60)return 'baru saja';
+  if(s<3600)return Math.floor(s/60)+' mnt lalu';
+  if(s<86400)return Math.floor(s/3600)+' jam lalu';
+  return fmtDT(ts);
+}
+function deadlineInfo(due){
+  const n=dayDiff(due);
+  if(n<0)return{text:`Terlambat ${-n} hari`,cls:'late'};
+  if(n===0)return{text:'Hari ini',cls:'today'};
+  if(n===1)return{text:'Besok',cls:'soon'};
+  return{text:fmtDate(due),cls:n<=3?'soon':''};
+}
+function greetWord(h=new Date().getHours()){
+  return h<4?'Selamat malam':h<11?'Selamat pagi':h<15?'Selamat siang':h<18?'Selamat sore':'Selamat malam';
+}
+
+/* ---------- Constants ---------- */
+const KEY='nexus.v1';
+const PROJECT_STATUS={planning:'Perencanaan',active:'Aktif',hold:'Ditunda',done:'Selesai'};
+const PRIORITY={high:'Tinggi',medium:'Sedang',low:'Rendah'};
+const NOTE_CAT={note:'Catatan',idea:'Ide',project:'Info Proyek',ref:'Referensi'};
+const NAV=[
+  {id:'dashboard',label:'Dashboard',short:'Home',icon:'grid'},
+  {id:'command',label:'Command Center',short:'Command',icon:'chat'},
+  {id:'projects',label:'Proyek',short:'Proyek',icon:'folder'},
+  {id:'tasks',label:'Tugas',short:'Tugas',icon:'task'},
+  {id:'knowledge',label:'Knowledge',short:'Knowledge',icon:'book'},
+  {id:'profile',label:'System Profile',short:'Sistem',icon:'cpu'}
+];
+
+/* ---------- State & storage ---------- */
+let storageOk=true;
+function seed(){
+  const now=Date.now();
+  const pNexus=uid(),pArc=uid(),pAqua=uid();
+  return{
+    v:1,settings:{name:''},
+    projects:[
+      {id:pAqua,name:'AquaDimension',desc:'Proyek utama. Ubah deskripsi ini agar sesuai dengan ruang lingkup sebenarnya.',status:'active',progress:35,created:now},
+      {id:pArc,name:'PROJECT A.R.C.',desc:'Ekosistem personal jangka panjang. NEXUS menjadi fondasi antarmukanya.',status:'planning',progress:10,created:now},
+      {id:pNexus,name:'NEXUS',desc:'Personal AI command center — fondasi antarmuka v1.0.',status:'active',progress:20,created:now}
+    ],
+    tasks:[
+      {id:uid(),title:'Review antarmuka NEXUS v1.0',priority:'high',due:addDays(2),projectId:pNexus,done:false,created:now},
+      {id:uid(),title:'Rancang backend untuk integrasi model AI',priority:'medium',due:addDays(7),projectId:pNexus,done:false,created:now},
+      {id:uid(),title:'Definisikan ruang lingkup PROJECT A.R.C.',priority:'low',due:'',projectId:pArc,done:false,created:now}
+    ],
+    notes:[
+      {id:uid(),title:'Roadmap NEXUS',cat:'idea',content:'• Backend API untuk model AI (kunci API hanya di server)\n• Voice assistant (suara pria) — belum dimulai\n• Sinkronisasi data lintas perangkat\n• Integrasi dengan PROJECT A.R.C.',created:now,updated:now}
+    ],
+    chat:[],
+    activity:[{id:uid(),text:'NEXUS v1.0 diinisialisasi',kind:'system',ts:now}]
+  };
+}
+function sanitize(r){
+  if(!r||typeof r!=='object')return null;
+  const arr=x=>Array.isArray(x)?x:[];
+  const str=(x,m)=>String(x??'').slice(0,m);
+  const num=(x,d)=>Number.isFinite(+x)&&+x>0?+x:d;
+  const now=Date.now();
+  return{
+    v:1,
+    settings:{name:str(r.settings&&r.settings.name,40)},
+    projects:arr(r.projects).filter(p=>p&&p.name).map(p=>({id:str(p.id||uid(),40),name:str(p.name,80),desc:str(p.desc,300),
+      status:PROJECT_STATUS[p.status]?p.status:'planning',progress:clamp(Math.round(+p.progress||0),0,100),created:num(p.created,now)})),
+    tasks:arr(r.tasks).filter(t=>t&&t.title).map(t=>({id:str(t.id||uid(),40),title:str(t.title,160),
+      priority:PRIORITY[t.priority]?t.priority:'medium',due:/^\d{4}-\d{2}-\d{2}$/.test(t.due||'')?t.due:'',
+      projectId:str(t.projectId,40),done:!!t.done,created:num(t.created,now)})),
+    notes:arr(r.notes).filter(n=>n&&n.title).map(n=>({id:str(n.id||uid(),40),title:str(n.title,120),cat:NOTE_CAT[n.cat]?n.cat:'note',
+      content:str(n.content,5000),created:num(n.created,now),updated:num(n.updated,now)})),
+    chat:arr(r.chat).filter(m=>m&&(m.role==='user'||m.role==='nexus')&&m.text).slice(-100).map(m=>({id:str(m.id||uid(),40),role:m.role,
+      text:str(m.text,4000),ts:num(m.ts,now),sim:!!m.sim,error:!!m.error})),
+    activity:arr(r.activity).filter(a=>a&&a.text).slice(0,40).map(a=>({id:str(a.id||uid(),40),text:str(a.text,200),
+      kind:['task','project','note','system','chat'].includes(a.kind)?a.kind:'system',ts:num(a.ts,now)}))
+  };
+}
+function load(){
+  try{
+    localStorage.setItem('nexus.test','1');localStorage.removeItem('nexus.test');
+  }catch(e){storageOk=false;return seed();}
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(raw){const s=sanitize(JSON.parse(raw));if(s)return s;}
+  }catch(e){/* data rusak → seed ulang */}
+  return seed();
+}
+let S=load();
+function save(){
+  if(!storageOk)return;
+  try{localStorage.setItem(KEY,JSON.stringify(S));}
+  catch(e){storageOk=false;toast('Penyimpanan penuh atau tidak tersedia — perubahan tidak tersimpan.','err');updateStatusBits();}
+}
+function log(text,kind='system'){
+  S.activity.unshift({id:uid(),text:String(text).slice(0,200),kind,ts:Date.now()});
+  S.activity=S.activity.slice(0,40);
+}
+/* commit = save + render the current view */
+function commit(msg,kind){if(msg)log(msg,kind);save();refresh();}
+
+/* ---------- Data operations ---------- */
+const projName=id=>(S.projects.find(p=>p.id===id)||{}).name||'';
+function addTask(d){
+  S.tasks.unshift({id:uid(),title:d.title,priority:d.priority||'medium',due:d.due||'',projectId:d.projectId||'',done:false,created:Date.now()});
+  log(`Tugas ditambahkan: ${d.title}`,'task');
+}
+function addNote(d){
+  const now=Date.now();
+  S.notes.unshift({id:uid(),title:d.title,cat:d.cat||'note',content:d.content||'',created:now,updated:now});
+  log(`Catatan dibuat: ${d.title}`,'note');
+}
+
+/* ==========================================================================
+   NexusAI — provider layer
+   --------------------------------------------------------------------------
+   STATUS: provider aktif = 'local' (simulasi berbasis aturan, berjalan di
+   perangkat). TIDAK ada model AI sungguhan yang terhubung.
+
+   Untuk integrasi nyata nanti:
+   1. Buat endpoint backend, mis. POST /api/nexus/chat
+        Request : { messages:[{role:'user'|'nexus',content:string}], context:{...} }
+        Response: { reply:string }
+   2. Simpan API key HANYA di backend (jangan pernah di file ini).
+   3. Ubah NexusAI.provider menjadi 'remote'.
+   ========================================================================== */
+const NexusAI={
+  provider:'local',
+  config:{endpoint:'/api/nexus/chat',timeoutMs:20000},
+  providers:{
+    local:{
+      label:'Simulasi lokal',
+      async reply(messages,ctx){return LocalSim.reply(messages,ctx);}
+    },
+    remote:{
+      label:'Backend API (belum diaktifkan)',
+      async reply(messages,ctx){
+        const ac=new AbortController();
+        const to=setTimeout(()=>ac.abort(),NexusAI.config.timeoutMs);
+        try{
+          const res=await fetch(NexusAI.config.endpoint,{
+            method:'POST',headers:{'Content-Type':'application/json'},signal:ac.signal,
+            body:JSON.stringify({messages:messages.map(m=>({role:m.role,content:m.text})),context:ctx.data})
+          });
+          if(!res.ok)throw new Error('Server mengembalikan status '+res.status);
+          const data=await res.json();
+          if(typeof data.reply!=='string')throw new Error('Format respons tidak valid');
+          return{text:data.reply};
+        }finally{clearTimeout(to);}
+      }
+    }
+  },
+  async respond(messages,ctx){return this.providers[this.provider].reply(messages,ctx);}
+};
+
+/* Simulasi lokal — pencocokan kata kunci sederhana, bukan model bahasa. */
+const LocalSim={
+  lang(raw){
+    const en=/\b(the|what|show|list|add|my|please|help|hello|hi|tasks?|projects?|status|time|date|today|who|are|you|can|how)\b/i;
+    const id=/\b(apa|tolong|tampilkan|daftar|tambah|saya|halo|tugas|proyek|jam|tanggal|hari|siapa|kamu|bisa|bantuan|catat|ringkasan)\b/i;
+    return en.test(raw)&&!id.test(raw)?'en':'id';
+  },
+  reply(messages,ctx){
+    const raw=messages[messages.length-1].text.trim();
+    const q=raw.toLowerCase();
+    const L=this.lang(raw);
+    const t=(a,b)=>L==='en'?b:a;
+    const D=ctx.data;
+    let m;
+
+    if((m=raw.match(/^(?:\/task|tambah(?:kan)?\s+tugas|buat\s+tugas|add\s+task|new\s+task)\s*[:\-]?\s*([\s\S]+)$/i))){
+      const title=m[1].trim().slice(0,160);
+      ctx.addTask({title});
+      return{text:t(`Tugas ditambahkan: **${title}**\nPrioritas Sedang, tanpa deadline. Anda bisa mengubahnya di halaman Tugas.`,
+                    `Task added: **${title}**\nMedium priority, no deadline. You can edit it on the Tasks page.`)};
+    }
+    if((m=raw.match(/^(?:\/note|catat|tambah(?:kan)?\s+catatan|add\s+note|new\s+note)\s*[:\-]?\s*([\s\S]+)$/i))){
+      const body=m[1].trim().slice(0,4000);
+      ctx.addNote({title:body.split('\n')[0].slice(0,60),content:body});
+      return{text:t('Catatan disimpan di Knowledge Center.','Note saved to the Knowledge Center.')};
+    }
+    if(/^(halo|hai|hi|hello|hey|selamat|pagi|siang|sore|malam)\b/.test(q)){
+      return{text:t(`${ctx.greeting}. Saya NEXUS dalam mode simulasi. Ketik **bantuan** untuk melihat perintah yang tersedia.`,
+                    `Hello. I'm NEXUS running in simulation mode. Type **help** to see available commands.`)};
+    }
+    if(/siapa kamu|siapa anda|who are you|apakah kamu ai|apakah anda ai|are you (an )?ai|kamu (itu )?ai|real ai|model apa/.test(q)){
+      return{text:t('Saya NEXUS, antarmuka command center pribadi Anda. Saat ini saya **belum terhubung ke model AI sungguhan** — respons dihasilkan oleh aturan kata kunci sederhana di perangkat ini, dan hanya dapat membaca data tugas, proyek, serta catatan Anda.',
+                    "I'm NEXUS, your personal command center interface. I'm **not connected to a real AI model yet** — replies come from simple on-device keyword rules, and I can only read your own tasks, projects and notes.")};
+    }
+    if(/bantuan|help|bisa apa|bisa kamu|yang bisa|can you do|what can you|fitur|perintah|commands?/.test(q)){
+      return{text:t('Yang dapat saya lakukan saat ini (mode simulasi):\n• **tugas** — ringkasan tugas aktif\n• **proyek** — status & progres proyek\n• **jam / tanggal** — waktu saat ini\n• **status sistem** — kondisi komponen NEXUS\n• **tambah tugas: …** — membuat tugas baru\n• **catat: …** — menyimpan catatan\nPemahaman bahasa bebas belum tersedia sampai model AI dihubungkan.',
+                    'What I can do right now (simulation mode):\n• **tasks** — summary of open tasks\n• **projects** — project status & progress\n• **time / date** — current time\n• **system status** — NEXUS component state\n• **add task: …** — create a task\n• **note: …** — save a note\nFree-form language understanding is unavailable until an AI model is connected.')};
+    }
+    if(/tugas|task|todo|deadline/.test(q)){
+      const open=D.tasks.filter(x=>!x.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+      if(!open.length)return{text:t('Tidak ada tugas aktif. Semua beres.','No open tasks. All clear.')};
+      const late=open.filter(x=>x.due&&dayDiff(x.due)<0).length;
+      const lines=open.slice(0,5).map(x=>`• ${x.title}${x.due?` — ${deadlineInfo(x.due).text.toLowerCase()}`:''} (${PRIORITY[x.priority].toLowerCase()})`).join('\n');
+      return{text:t(`Anda memiliki **${open.length} tugas aktif**${late?`, ${late} terlambat`:''}:\n${lines}${open.length>5?`\n…dan ${open.length-5} lainnya.`:''}`,
+                    `You have **${open.length} open tasks**${late?`, ${late} overdue`:''}:\n${lines}${open.length>5?`\n…and ${open.length-5} more.`:''}`)};
+    }
+    if(/proyek|project|progres|progress/.test(q)){
+      if(!D.projects.length)return{text:t('Belum ada proyek.','No projects yet.')};
+      const lines=D.projects.map(p=>`• **${p.name}** — ${PROJECT_STATUS[p.status]}, ${p.progress}%`).join('\n');
+      return{text:t(`Status proyek:\n${lines}`,`Project status:\n${lines}`)};
+    }
+    if(/status|sistem|system|koneksi|connect/.test(q)){
+      return{text:t(`Kondisi NEXUS saat ini:\n• Antarmuka: **aktif**\n• Penyimpanan lokal: **${storageOk?'aktif':'tidak tersedia'}**\n• Model AI: **belum terhubung** (simulasi lokal)\n• ${Voice.statusText('id')}\n• Otomatisasi: **belum diimplementasi**`,
+                    `Current NEXUS state:\n• Interface: **active**\n• Local storage: **${storageOk?'active':'unavailable'}**\n• AI model: **not connected** (local simulation)\n• ${Voice.statusText('en')}\n• Automation: **not implemented**`)};
+    }
+    if(/jam|waktu|time|tanggal|date|hari ini|today|sekarang/.test(q)){
+      const n=new Date();
+      return{text:t(`Sekarang pukul **${n.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}**, ${n.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}.`,
+                    `It's **${n.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}**, ${n.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}.`)};
+    }
+    if(/terima kasih|makasih|thanks|thank you/.test(q))return{text:t('Sama-sama.','You\'re welcome.')};
+    return{text:t('Saya belum memahami perintah itu — mode simulasi hanya mengenali kata kunci tertentu. Ketik **bantuan** untuk daftar perintah.',
+                  "I don't understand that yet — simulation mode only recognises certain keywords. Type **help** for the list.")};
+  }
+};
+function makeCtx(){
+  return{greeting:greetWord(),data:{projects:S.projects,tasks:S.tasks,notesCount:S.notes.length},addTask,addNote};
+}
+
+/* ---------- Toast ---------- */
+function toast(msg,type=''){
+  const el=document.createElement('div');
+  el.className='toast '+type;el.textContent=msg;
+  $('#toasts').appendChild(el);
+  setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),300);},2600);
+}
+
+/* ---------- Modal ---------- */
+let modalEl=null,modalFocus=null,modalCancel=null;
+function fieldHTML(f){
+  const id='f_'+f.name,v=f.value??'';
+  let ctl;
+  if(f.type==='textarea')ctl=`<textarea class="input textarea" id="${id}" name="${f.name}" rows="${f.rows||5}" maxlength="${f.max||4000}" placeholder="${esc(f.placeholder||'')}">${esc(v)}</textarea>`;
+  else if(f.type==='select')ctl=`<select class="input" id="${id}" name="${f.name}">${f.options.map(o=>`<option value="${esc(o.value)}"${String(o.value)===String(v)?' selected':''}>${esc(o.label)}</option>`).join('')}</select>`;
+  else if(f.type==='range')ctl=`<div class="range-row"><input type="range" id="${id}" name="${f.name}" min="0" max="100" step="5" value="${v}" data-range-out="${id}_out"><output id="${id}_out">${v}%</output></div>`;
+  else ctl=`<input class="input" id="${id}" name="${f.name}" type="${f.type||'text'}" value="${esc(v)}" maxlength="${f.max||160}" placeholder="${esc(f.placeholder||'')}" autocomplete="off">`;
+  return`<div class="field"><label for="${id}">${esc(f.label)}${f.required?'<span class="req" aria-hidden="true">*</span>':''}</label>${ctl}</div>`;
+}
+function openModal({title,html,submitLabel='Simpan',onSubmit,danger=false,onCancel=null}){
+  closeModal(true);
+  modalCancel=onCancel;
+  modalFocus=document.activeElement;
+  const back=document.createElement('div');
+  back.className='backdrop';
+  back.innerHTML=`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="modal-head"><h2 id="mTitle">${esc(title)}</h2><button type="button" class="btn-icon" data-modal-close aria-label="Tutup">${ic('x')}</button></div>
+    <div class="modal-body">${html}</div>
+    <div class="modal-foot"><button type="button" class="btn" data-modal-close>Batal</button><button type="submit" class="btn ${danger?'btn-danger':'btn-primary'}">${esc(submitLabel)}</button></div></form>`;
+  $('#modalRoot').appendChild(back);
+  document.body.classList.add('modal-open');
+  modalEl=back;
+  const form=$('form',back);
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    const data=Object.fromEntries(new FormData(form));
+    for(const k in data)if(typeof data[k]==='string')data[k]=data[k].trim();
+    if(onSubmit(data)!==false){modalCancel=null;closeModal();}
+  });
+  setTimeout(()=>{const f=$('input:not([type=range]),textarea',back)||$('.btn:last-child',back);if(f&&!danger)f.focus();else $('[type=submit]',back).focus();},40);
+}
+function closeModal(immediate){
+  if(!modalEl)return;
+  const cancelCb=modalCancel;modalCancel=null;
+  const el=modalEl;modalEl=null;
+  if(cancelCb)cancelCb();
+  document.body.classList.remove('modal-open');
+  if(immediate)el.remove();else{el.classList.add('out');setTimeout(()=>el.remove(),170);}
+  if(modalFocus&&modalFocus.focus&&document.contains(modalFocus)){try{modalFocus.focus({preventScroll:true})}catch(e){}}
+}
+function openConfirm({title,message,confirmLabel='Hapus',onConfirm}){
+  openModal({title,html:`<p class="confirm-text">${message}</p>`,submitLabel:confirmLabel,danger:true,onSubmit:()=>{onConfirm();}});
+}
+const requireText=(v,label)=>{if(!v){toast(`${label} tidak boleh kosong.`,'err');return false;}return true;};
+
+/* ---------- Entity modals ---------- */
+function projectModal(p){
+  const edit=!!p;
+  openModal({
+    title:edit?'Edit proyek':'Proyek baru',submitLabel:edit?'Simpan':'Tambah proyek',
+    html:[
+      {name:'name',label:'Nama proyek',required:true,value:p?.name,max:80,placeholder:'mis. AquaDimension'},
+      {name:'desc',label:'Deskripsi',type:'textarea',rows:3,max:300,value:p?.desc,placeholder:'Tujuan atau ruang lingkup singkat'},
+      {name:'status',label:'Status',type:'select',value:p?.status||'planning',options:Object.entries(PROJECT_STATUS).map(([value,label])=>({value,label}))},
+      {name:'progress',label:'Progress',type:'range',value:p?.progress??0}
+    ].map(fieldHTML).join(''),
+    onSubmit(d){
+      if(!requireText(d.name,'Nama proyek'))return false;
+      const progress=clamp(parseInt(d.progress)||0,0,100);
+      if(edit){
+        Object.assign(p,{name:d.name,desc:d.desc,status:d.status,progress});
+        commit(`Proyek diperbarui: ${d.name}`,'project');toast('Proyek diperbarui');
+      }else{
+        S.projects.unshift({id:uid(),name:d.name,desc:d.desc,status:d.status,progress,created:Date.now()});
+        commit(`Proyek dibuat: ${d.name}`,'project');toast('Proyek ditambahkan');
+      }
+    }
+  });
+}
+function taskModal(t){
+  const edit=!!t;
+  openModal({
+    title:edit?'Edit tugas':'Tugas baru',submitLabel:edit?'Simpan':'Tambah tugas',
+    html:[
+      {name:'title',label:'Judul tugas',required:true,value:t?.title,max:160},
+      {name:'priority',label:'Prioritas',type:'select',value:t?.priority||'medium',options:Object.entries(PRIORITY).map(([value,label])=>({value,label}))},
+      {name:'due',label:'Deadline (opsional)',type:'date',value:t?.due||''},
+      {name:'projectId',label:'Proyek (opsional)',type:'select',value:t?.projectId||'',options:[{value:'',label:'— Tanpa proyek —'},...S.projects.map(p=>({value:p.id,label:p.name}))]}
+    ].map(fieldHTML).join(''),
+    onSubmit(d){
+      if(!requireText(d.title,'Judul tugas'))return false;
+      if(edit){Object.assign(t,{title:d.title,priority:d.priority,due:d.due,projectId:d.projectId});commit(`Tugas diperbarui: ${d.title}`,'task');toast('Tugas diperbarui');}
+      else{addTask(d);commit();toast('Tugas ditambahkan');}
+    }
+  });
+}
+function noteModal(n){
+  const edit=!!n;
+  openModal({
+    title:edit?'Edit catatan':'Catatan baru',submitLabel:edit?'Simpan':'Simpan catatan',
+    html:[
+      {name:'title',label:'Judul',required:true,value:n?.title,max:120},
+      {name:'cat',label:'Kategori',type:'select',value:n?.cat||'note',options:Object.entries(NOTE_CAT).map(([value,label])=>({value,label}))},
+      {name:'content',label:'Isi',type:'textarea',rows:8,value:n?.content,max:5000,placeholder:'Tulis catatan, ide, atau referensi…'}
+    ].map(fieldHTML).join(''),
+    onSubmit(d){
+      if(!requireText(d.title,'Judul'))return false;
+      if(edit){Object.assign(n,{title:d.title,cat:d.cat,content:d.content,updated:Date.now()});commit(`Catatan diperbarui: ${d.title}`,'note');toast('Catatan diperbarui');}
+      else{addNote(d);commit();toast('Catatan disimpan');}
+    }
+  });
+}
+
+/* ---------- UI state (non-persistent filters) ---------- */
+const ui={projFilter:'all',taskStatus:'all',taskPrio:'all',noteCat:'all',noteQ:'',pendingChat:null};
+let chatBusy=false;
+
+/* ==========================================================================
+   Views — each: { title, mount(host), update() }
+   ========================================================================== */
+const VIEWS={};
+
+/* ---------- Dashboard ---------- */
+VIEWS.dashboard={
+  title:'Dashboard',
+  mount(){this.update();},
+  update(){
+    const host=$('#view');
+    const open=S.tasks.filter(t=>!t.done);
+    const done=S.tasks.length-open.length;
+    const overdue=open.filter(t=>t.due&&dayDiff(t.due)<0).length;
+    const dueToday=open.filter(t=>t.due&&dayDiff(t.due)===0).length;
+    const activeP=S.projects.filter(p=>p.status==='active').length;
+    const avg=S.projects.length?Math.round(S.projects.reduce((a,p)=>a+p.progress,0)/S.projects.length):0;
+    const pct=S.tasks.length?Math.round(done/S.tasks.length*100):0;
+    const C=2*Math.PI*44;
+    let sum=(S.tasks.length||S.projects.length)
+      ?`Anda memiliki ${open.length} tugas aktif dan ${activeP} proyek berjalan.`
+      :'Belum ada data. Mulai dengan menambahkan proyek atau tugas.';
+    if(overdue)sum+=` ${overdue} tugas melewati deadline.`;else if(dueToday)sum+=` ${dueToday} tugas jatuh tempo hari ini.`;
+    const up=[...open].sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||({high:0,medium:1,low:2}[a.priority]-{high:0,medium:1,low:2}[b.priority])).slice(0,4);
+    const tz=(Intl.DateTimeFormat().resolvedOptions().timeZone||'').replace('_',' ');
+    host.innerHTML=`<div class="dash">
+      <section class="panel hero" aria-label="Ringkasan utama">
+        <div>
+          <div class="eyebrow"><span class="dot ok pulse"></span>NEXUS · Personal Command Center</div>
+          <h1 id="greet"></h1>
+          <p class="lead">${esc(sum)}</p>
+          <form class="cmd" id="heroCmd" autocomplete="off">
+            <input class="input" name="q" maxlength="300" placeholder="Ketik perintah…" aria-label="Perintah untuk NEXUS">
+            <button class="btn btn-primary" type="submit" aria-label="Kirim ke Command Center">${ic('send')}<span>Kirim</span></button>
+          </form>
+          <div class="sys-chips" aria-label="Status sistem">
+            <span class="pill"><span class="dot ok pulse"></span>Antarmuka · Online</span>
+            <span class="pill"><span class="dot ${storageOk?'ok':'warn'}"></span>Data lokal · ${storageOk?'Aktif':'Tidak tersedia'}</span>
+            <span class="pill"><span class="dot warn"></span>Model AI · Belum terhubung</span>
+            ${Voice.chip()}
+          </div>
+        </div>
+        <div class="hero-right">
+          <div class="clock" aria-label="Jam digital"><span id="clock">--:--</span><span id="clockSec">:--</span></div>
+          <div class="date" id="date"></div>
+          <div class="hero-meta"><div><b>${esc(tz||'Lokal')}</b>Zona waktu</div><div><b>v1.1</b>Versi NEXUS</div></div>
+        </div>
+      </section>
+
+      <section class="qa" aria-label="Quick actions">
+        <button data-act="goto" data-to="command"><span class="qi">${ic('chat')}</span><span><b>Tanya NEXUS</b><small>Buka Command Center</small></span></button>
+        <button data-act="new-task"><span class="qi">${ic('task')}</span><span><b>Tugas baru</b><small>Catat pekerjaan</small></span></button>
+        <button data-act="new-project"><span class="qi">${ic('folder')}</span><span><b>Proyek baru</b><small>Mulai inisiatif</small></span></button>
+        <button data-act="new-note"><span class="qi">${ic('book')}</span><span><b>Catatan baru</b><small>Simpan ide</small></span></button>
+      </section>
+
+      <div class="dash-grid">
+        <section class="panel g-proj">
+          <div class="panel-head"><div><h2>Proyek</h2><p class="muted" style="font-size:13px;margin-top:2px">Rata-rata progres ${avg}%</p></div><a class="link-more" href="#/projects">Kelola →</a></div>
+          ${S.projects.length?S.projects.slice(0,5).map(p=>`<a class="mini-proj" href="#/projects">
+            <div class="mini-top"><b>${esc(p.name)}</b><span class="badge st-${p.status}">${PROJECT_STATUS[p.status]}</span></div>
+            <div class="prog-row"><div class="bar"><i style="width:${p.progress}%"></i></div><span>${p.progress}%</span></div></a>`).join('')
+            :`<div class="empty"><b>Belum ada proyek</b><button class="btn" data-act="new-project">${ic('plus','sm')}Tambah proyek</button></div>`}
+        </section>
+
+        <section class="panel g-task">
+          <div class="panel-head"><h2>Tugas</h2><a class="link-more" href="#/tasks">Kelola →</a></div>
+          <div class="ring-wrap">
+            <div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="tr" cx="50" cy="50" r="44"/><circle class="pg" cx="50" cy="50" r="44" stroke-dasharray="${(C*pct/100).toFixed(1)} ${C.toFixed(1)}"/></svg>
+              <div class="ctr"><div>${pct}%<small>selesai</small></div></div></div>
+            <div class="stats">
+              <div class="stat"><span>Aktif</span><b>${open.length}</b></div>
+              <div class="stat"><span>Selesai</span><b>${done}</b></div>
+              <div class="stat"><span>Hari ini</span><b>${dueToday}</b></div>
+              <div class="stat late"><span>Terlambat</span><b>${overdue}</b></div>
+            </div>
+          </div>
+          <div class="sub-h">Berikutnya</div>
+          ${up.length?up.map(t=>{const d=t.due?deadlineInfo(t.due):null;return`<div class="up"><span class="badge p-${t.priority}" style="padding:0 8px">${PRIORITY[t.priority]}</span><span class="t">${esc(t.title)}</span>${d?`<span class="d ${d.cls}">${d.text}</span>`:''}</div>`}).join('')
+            :`<p class="muted" style="font-size:14px;padding:10px 0">Tidak ada tugas aktif.</p>`}
+        </section>
+
+        <section class="panel g-act">
+          <div class="panel-head"><h2>Aktivitas terbaru</h2></div>
+          ${S.activity.length?`<ul class="timeline">${S.activity.slice(0,7).map(a=>`<li><span class="dot k-${a.kind}"></span><span class="tx">${esc(a.text)}</span><time>${timeAgo(a.ts)}</time></li>`).join('')}</ul>`
+            :`<p class="muted" style="font-size:14px">Belum ada aktivitas.</p>`}
+        </section>
+      </div>
+    </div>`;
+    tickClock();
+  }
+};
+
+/* ---------- Command Center ---------- */
+VIEWS.command={
+  title:'Command Center',
+  mount(){
+    $('#view').innerHTML=`
+      <div class="chat-head">
+        <div><h1>Command Center</h1><p class="sub">Antarmuka percakapan NEXUS</p></div>
+        <button class="btn" data-act="chat-clear">${ic('trash','sm')}<span>Hapus percakapan</span></button>
+      </div>
+      <div class="sim-note" role="note">${ic('alert','sm')}<span><b>Mode simulasi lokal.</b> NEXUS belum terhubung ke model AI sungguhan. Respons dibuat oleh aturan kata kunci sederhana di perangkat ini dan hanya membaca data milik Anda.</span></div>
+      ${Voice.dockHTML()}
+      <section class="panel chat-panel" aria-label="Percakapan">
+        <div class="msgs" id="msgs" role="log" aria-live="polite"></div>
+        <form class="composer" id="chatForm" autocomplete="off">
+          <label class="sr-only" for="chatInput">Pesan untuk NEXUS</label>
+          <textarea class="input" id="chatInput" rows="1" maxlength="1000" placeholder="Tulis pesan atau perintah…"></textarea>
+          <button class="btn btn-primary" type="submit" id="chatSend" aria-label="Kirim pesan">${ic('send')}</button>
+        </form>
+      </section>`;
+    this.update();
+    Voice.mountUI();
+    if(ui.pendingChat){const t=ui.pendingChat;ui.pendingChat=null;sendChat(t);}
+  },
+  update(){
+    const box=$('#msgs');if(!box)return;
+    const near=box.scrollHeight-box.scrollTop-box.clientHeight<120;
+    let h='';
+    if(!S.chat.length&&!chatBusy){
+      h=`<div class="chat-empty"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-logo"/></svg>
+        <h2>NEXUS siap menerima perintah</h2>
+        <p>Mode simulasi: saya dapat membaca ringkasan tugas, proyek, dan waktu, serta menambah tugas atau catatan lewat perintah tertentu.</p>
+        <div class="chips">
+          <button class="chip" data-act="chat-chip" data-text="Ringkasan tugas">Ringkasan tugas</button>
+          <button class="chip" data-act="chat-chip" data-text="Status proyek">Status proyek</button>
+          <button class="chip" data-act="chat-chip" data-text="Apa yang bisa kamu lakukan?">Apa yang bisa kamu lakukan?</button>
+          <button class="chip" data-act="chat-chip" data-text="Status sistem">Status sistem</button>
+        </div></div>`;
+    }
+    h+=S.chat.map(m=>m.role==='user'
+      ?`<div class="msg user"><div class="msg-meta">${Voice.isVoice(m.id)?'<span class="tag-voice">VOICE</span>':''}<span>${fmtTime(m.ts)}</span><b>ANDA</b></div><div class="bubble">${esc(m.text).replace(/\n/g,'<br>')}</div></div>`
+      :`<div class="msg nexus"><div class="msg-meta"><b>NEXUS</b>${m.sim?'<span class="tag-sim">SIMULASI</span>':''}<span>${fmtTime(m.ts)}</span></div><div class="bubble${m.error?' err':''}">${fmtMsg(m.text)}</div></div>`).join('');
+    if(chatBusy)h+=`<div class="msg nexus" aria-label="NEXUS sedang mengetik"><div class="msg-meta"><b>NEXUS</b></div><div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div></div>`;
+    box.innerHTML=h;
+    const btn=$('#chatSend');if(btn)btn.disabled=chatBusy;
+    if(S.chat.length||chatBusy)box.scrollTop=box.scrollHeight;else box.scrollTop=0;
+  }
+};
+/* opts.voice = pesan berasal dari ucapan. Mengembalikan {text,failed} atau undefined bila sibuk. */
+async function sendChat(text,opts={}){
+  text=(text||'').trim();
+  if(!text||chatBusy)return;
+  const userId=uid();
+  S.chat.push({id:userId,role:'user',text,ts:Date.now()});
+  S.chat=S.chat.slice(-100);
+  save();chatBusy=true;
+  let replyText=null,failed=false;
+  if(current==='command')VIEWS.command.update();
+  try{
+    await sleep(550+Math.random()*600);
+    const r=await NexusAI.respond(S.chat,makeCtx());
+    replyText=r.text;
+    S.chat.push({id:uid(),role:'nexus',text:r.text,ts:Date.now(),sim:NexusAI.provider==='local'});
+  }catch(err){
+    failed=true;
+    replyText='Permintaan gagal diproses: '+(err&&err.message||'kesalahan tidak diketahui');
+    S.chat.push({id:uid(),role:'nexus',text:replyText,ts:Date.now(),error:true});
+  }
+  S.chat=S.chat.slice(-100);
+  chatBusy=false;save();
+  if(current==='command')VIEWS.command.update();
+  if(!opts.voice)Voice.onTypedReply(replyText,failed);
+  return{text:replyText,failed,userId};
+}
+
+/* ---------- Projects ---------- */
+VIEWS.projects={
+  title:'Proyek',
+  mount(){
+    $('#view').innerHTML=`
+      <div class="page-head"><div><h1>Proyek</h1><p class="sub" id="projSub"></p></div>
+        <div class="head-actions"><button class="btn btn-primary" data-act="new-project">${ic('plus','sm')}Proyek baru</button></div></div>
+      <div class="filters chips" id="projFilters" role="group" aria-label="Filter status"></div>
+      <div class="grid" id="projGrid"></div>`;
+    this.update();
+  },
+  update(){
+    if(!$('#projGrid'))return;
+    const cnt=k=>k==='all'?S.projects.length:S.projects.filter(p=>p.status===k).length;
+    $('#projSub').textContent=`${S.projects.length} proyek · ${cnt('active')} aktif`;
+    $('#projFilters').innerHTML=[['all','Semua'],...Object.entries(PROJECT_STATUS)].map(([k,l])=>
+      `<button class="chip" data-act="proj-filter" data-v="${k}" aria-pressed="${ui.projFilter===k}">${l} · ${cnt(k)}</button>`).join('');
+    const list=S.projects.filter(p=>ui.projFilter==='all'||p.status===ui.projFilter);
+    $('#projGrid').innerHTML=list.length?list.map((p,i)=>{
+      const n=S.tasks.filter(t=>t.projectId===p.id&&!t.done).length;
+      return`<article class="panel proj" style="animation-delay:${Math.min(i,8)*35}ms">
+        <div class="proj-top"><h3>${esc(p.name)}</h3><span class="badge st-${p.status}">${PROJECT_STATUS[p.status]}</span></div>
+        <p class="desc">${p.desc?esc(p.desc):'<span class="dim">Belum ada deskripsi.</span>'}</p>
+        <div class="prog-row"><div class="bar" role="progressbar" aria-valuenow="${p.progress}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress ${esc(p.name)}"><i style="width:${p.progress}%"></i></div><span>${p.progress}%</span></div>
+        <div class="proj-foot"><span class="muted">${n} tugas aktif</span>
+          <div class="row-actions"><button class="btn-icon sm" data-act="edit-project" data-id="${p.id}" aria-label="Edit ${esc(p.name)}">${ic('edit','sm')}</button>
+          <button class="btn-icon sm del" data-act="delete-project" data-id="${p.id}" aria-label="Hapus ${esc(p.name)}">${ic('trash','sm')}</button></div></div>
+      </article>`}).join('')
+      :`<div class="empty" style="grid-column:1/-1"><b>${S.projects.length?'Tidak ada proyek dengan status ini':'Belum ada proyek'}</b><span>${S.projects.length?'Ubah filter untuk melihat proyek lain.':'Tambahkan proyek pertama Anda.'}</span></div>`;
+  }
+};
+
+/* ---------- Tasks ---------- */
+VIEWS.tasks={
+  title:'Tugas',
+  mount(){
+    $('#view').innerHTML=`
+      <div class="page-head"><div><h1>Tugas</h1><p class="sub" id="taskSub"></p></div>
+        <div class="head-actions"><button class="btn" data-act="clear-done" id="clearDone">${ic('trash','sm')}Hapus yang selesai</button></div></div>
+      <form class="panel add-task" id="taskForm" autocomplete="off">
+        <input class="input" name="title" maxlength="160" placeholder="Tambahkan tugas baru…" aria-label="Judul tugas baru">
+        <div class="add-row">
+          <select class="input" name="priority" aria-label="Prioritas"><option value="medium">Sedang</option><option value="high">Tinggi</option><option value="low">Rendah</option></select>
+          <input class="input" type="date" name="due" aria-label="Deadline">
+          <select class="input" name="projectId" aria-label="Proyek"><option value="">Proyek…</option>${S.projects.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
+          <button class="btn btn-primary" type="submit">${ic('plus','sm')}Tambah</button>
+        </div>
+      </form>
+      <div class="filters" id="taskFilters"></div>
+      <div class="count-line" id="taskCount"></div>
+      <ul class="task-list" id="taskList"></ul>`;
+    this.update();
+  },
+  update(){
+    if(!$('#taskList'))return;
+    const open=S.tasks.filter(t=>!t.done).length,done=S.tasks.length-open;
+    $('#taskSub').textContent=`${open} aktif · ${done} selesai`;
+    $('#clearDone').style.display=done?'':'none';
+    $('#taskFilters').innerHTML=`<div class="seg" role="group" aria-label="Filter status">${[['all','Semua'],['open','Aktif'],['done','Selesai']].map(([k,l])=>`<button data-act="task-status" data-v="${k}" aria-pressed="${ui.taskStatus===k}">${l}</button>`).join('')}</div>
+      <div class="chips" role="group" aria-label="Filter prioritas">${[['all','Semua prioritas'],['high','Tinggi'],['medium','Sedang'],['low','Rendah']].map(([k,l])=>`<button class="chip" data-act="task-prio" data-v="${k}" aria-pressed="${ui.taskPrio===k}">${l}</button>`).join('')}</div>`;
+    const pr={high:0,medium:1,low:2};
+    const list=S.tasks.filter(t=>(ui.taskStatus==='all'||(ui.taskStatus==='done')===t.done)&&(ui.taskPrio==='all'||t.priority===ui.taskPrio))
+      .sort((a,b)=>(a.done-b.done)||(a.due||'9999').localeCompare(b.due||'9999')||(pr[a.priority]-pr[b.priority])||(b.created-a.created));
+    $('#taskCount').textContent=list.length?`Menampilkan ${list.length} dari ${S.tasks.length} tugas`:'';
+    $('#taskList').innerHTML=list.length?list.map((t,i)=>{
+      const d=t.due&&!t.done?deadlineInfo(t.due):(t.due?{text:fmtDate(t.due),cls:''}:null);
+      const pn=projName(t.projectId);
+      return`<li class="task${t.done?' done':''}" style="animation-delay:${Math.min(i,10)*25}ms">
+        <button class="check" role="checkbox" aria-checked="${t.done}" data-act="toggle-task" data-id="${t.id}" aria-label="Tandai selesai: ${esc(t.title)}"><span>${ic('tick','sm')}</span></button>
+        <div class="task-main"><div class="task-title">${esc(t.title)}</div>
+          <div class="task-meta"><span class="badge p-${t.priority}">${PRIORITY[t.priority]}</span>
+          ${d?`<span class="due ${d.cls}">${ic('clock','sm')}${d.text}</span>`:''}${pn?`<span>· ${esc(pn)}</span>`:''}</div></div>
+        <div class="task-actions"><button class="btn-icon sm" data-act="edit-task" data-id="${t.id}" aria-label="Edit tugas">${ic('edit','sm')}</button>
+        <button class="btn-icon sm del" data-act="delete-task" data-id="${t.id}" aria-label="Hapus tugas">${ic('trash','sm')}</button></div></li>`}).join('')
+      :`<li class="empty"><b>${S.tasks.length?'Tidak ada tugas yang cocok':'Belum ada tugas'}</b><span>${S.tasks.length?'Ubah filter untuk melihat tugas lain.':'Tambahkan tugas pertama lewat form di atas.'}</span></li>`;
+  }
+};
+
+/* ---------- Knowledge ---------- */
+VIEWS.knowledge={
+  title:'Knowledge Center',
+  mount(){
+    $('#view').innerHTML=`
+      <div class="page-head"><div><h1>Knowledge Center</h1><p class="sub" id="noteSub"></p></div>
+        <div class="head-actions"><button class="btn btn-primary" data-act="new-note">${ic('plus','sm')}Catatan baru</button></div></div>
+      <div class="toolbar"><div class="search">${ic('search','sm')}<input class="input" id="noteSearch" type="search" placeholder="Cari catatan…" aria-label="Cari catatan" value="${esc(ui.noteQ)}" autocomplete="off"></div></div>
+      <div class="filters chips" id="noteCats" role="group" aria-label="Filter kategori"></div>
+      <div class="grid" id="noteGrid"></div>`;
+    this.update();
+  },
+  update(){
+    if(!$('#noteGrid'))return;
+    $('#noteSub').textContent=`${S.notes.length} entri tersimpan di perangkat ini`;
+    const cnt=k=>k==='all'?S.notes.length:S.notes.filter(n=>n.cat===k).length;
+    $('#noteCats').innerHTML=[['all','Semua'],...Object.entries(NOTE_CAT)].map(([k,l])=>`<button class="chip" data-act="note-cat" data-v="${k}" aria-pressed="${ui.noteCat===k}">${l} · ${cnt(k)}</button>`).join('');
+    const q=ui.noteQ.toLowerCase();
+    const list=S.notes.filter(n=>(ui.noteCat==='all'||n.cat===ui.noteCat)&&(!q||(n.title+' '+n.content).toLowerCase().includes(q))).sort((a,b)=>b.updated-a.updated);
+    $('#noteGrid').innerHTML=list.length?list.map((n,i)=>`<article class="panel note" style="animation-delay:${Math.min(i,8)*35}ms">
+      <button class="note-open" data-act="edit-note" data-id="${n.id}" aria-label="Buka catatan ${esc(n.title)}">
+        <span class="note-top"><span class="badge c-${n.cat}">${NOTE_CAT[n.cat]}</span><time>${fmtDT(n.updated)}</time></span>
+        <h3>${esc(n.title)}</h3>${n.content?`<span class="note-body">${esc(n.content)}</span>`:''}</button>
+      <div class="row-actions"><button class="btn-icon sm" data-act="edit-note" data-id="${n.id}" aria-label="Edit catatan">${ic('edit','sm')}</button>
+      <button class="btn-icon sm del" data-act="delete-note" data-id="${n.id}" aria-label="Hapus catatan">${ic('trash','sm')}</button></div></article>`).join('')
+      :`<div class="empty" style="grid-column:1/-1"><b>${S.notes.length?'Tidak ada catatan yang cocok':'Belum ada catatan'}</b><span>${S.notes.length?'Coba kata kunci atau kategori lain.':'Simpan catatan, ide, informasi proyek, atau referensi penting.'}</span></div>`;
+  }
+};
+
+/* ---------- System Profile ---------- */
+VIEWS.profile={
+  title:'System Profile',
+  mount(){this.update();},
+  update(){
+    const size=Math.max(1,Math.round(new Blob([JSON.stringify(S)]).size/1024));
+    const vs=Voice.summary();
+    const row=(k,v,badge,cls,n)=>`<li><div><div class="k">${k}</div><div class="v">${v}</div>${n?`<div class="n">${n}</div>`:''}</div><span class="badge ${cls}">${badge}</span></li>`;
+    $('#view').innerHTML=`
+      <div class="page-head"><div><h1>System Profile</h1><p class="sub">Konfigurasi dan status jujur dari setiap komponen NEXUS</p></div></div>
+      <div class="prof-grid">
+        <section class="panel"><div class="panel-head"><h2>Konfigurasi</h2></div><ul class="kv">
+          ${row('Personality','Professional','Aktif','b-ok','Mengatur nada respons simulasi.')}
+          ${row('Language','Indonesia + English (Mixed)','Aktif','b-ok','Deteksi bahasa sederhana berbasis kata kunci.')}
+          ${row('Voice','Male (target) · belum terverifikasi di Android',vs.badge,vs.cls,vs.note)}
+          ${row('Initiative','Balanced','Konfigurasi','b-warn','Belum ada tindakan proaktif otomatis.')}
+        </ul></section>
+
+        <section class="panel"><div class="panel-head"><h2>Status kapabilitas</h2></div><ul class="kv">
+          ${row('Antarmuka web','HTML · CSS · JavaScript','Aktif','b-ok')}
+          ${row('Penyimpanan lokal','localStorage · ~'+size+' KB',storageOk?'Aktif':'Tidak tersedia',storageOk?'b-ok':'b-warn')}
+          ${row('Model AI','Simulasi lokal berbasis aturan','Belum terhubung','b-warn')}
+          ${row('Backend API','Kontrak disiapkan di kode (NexusAI)','Nonaktif','b-off')}
+          ${row('Voice assistant','Web Speech API (Chrome) · TTS bawaan perangkat',vs.badge,vs.cls,'Audio dikirim Chrome ke layanan Google saat mikrofon aktif (persetujuan diminta).')}
+          ${row('Wake word "Hey NEXUS"','Deteksi lewat transkrip, bukan engine khusus','Eksperimental','b-warn','Hanya saat Voice Mode aktif dan halaman terlihat.')}
+          ${row('Otomatisasi','—','Belum ada','b-off')}
+        </ul></section>
+
+        <section class="panel"><div class="panel-head"><h2>Preferensi</h2></div>
+          <form id="profileForm" autocomplete="off"><div class="field"><label for="pf_name">Nama panggilan (untuk sapaan dashboard)</label>
+            <div class="form-inline"><input class="input" id="pf_name" name="name" maxlength="40" value="${esc(S.settings.name)}" placeholder="Opsional"><button class="btn btn-primary" type="submit">Simpan</button></div></div></form>
+          <p class="muted" style="font-size:13px">Nama hanya disimpan di perangkat ini.</p>
+        </section>
+
+        <section class="panel"><div class="panel-head"><h2>Data & backup</h2></div>
+          <p class="muted" style="font-size:14px;margin-bottom:14px">Semua data tersimpan di browser perangkat ini. Ekspor secara berkala agar tidak hilang saat data browser dibersihkan.</p>
+          <div class="btn-row"><button class="btn" data-act="export">${ic('download','sm')}Ekspor JSON</button>
+          <button class="btn" data-act="import">${ic('upload','sm')}Impor JSON</button>
+          <button class="btn btn-danger" data-act="reset">${ic('trash','sm')}Reset data</button></div>
+        </section>
+
+        <section class="panel wide" id="voiceSettings" aria-label="Pengaturan Voice">${Voice.settingsHTML()}</section>
+
+        <section class="panel wide"><div class="panel-head"><h2>Integrasi backend (untuk pengembangan)</h2></div>
+          <p class="muted" style="font-size:14px">Lapisan <code>NexusAI</code> di dalam <code>index.html</code> sudah memisahkan penyedia respons. Untuk menghubungkan model AI, siapkan endpoint server, lalu ubah <code>NexusAI.provider</code> menjadi <code>'remote'</code>. Kunci API hanya boleh berada di server.</p>
+<pre class="code">POST /api/nexus/chat
+{ "messages": [{ "role": "user", "content": "…" }], "context": { … } }
+
+→ 200 { "reply": "…" }</pre>
+        </section>
+      </div>`;
+  }
+};
+
+/* Modul Voice dimuat dari voice.js (lihat <script src> di atas). Inisialisasi: */
+Voice.init();
+
+/* ==========================================================================
+   Routing, clock, status bits
+   ========================================================================== */
+let current=null;
+function refresh(){
+  if(current&&VIEWS[current])VIEWS[current].update();
+  updateStatusBits();
+}
+function route(){
+  const id=location.hash.replace(/^#\/?/,'')||'dashboard';
+  const v=VIEWS[id]?id:'dashboard';
+  if(current===v)return;
+  current=v;
+  const host=$('#view');
+  host.classList.remove('enter');
+  host.classList.toggle('fill',v==='command');
+  Voice.detachViz();
+  host.innerHTML='';
+  VIEWS[v].mount();
+  void host.offsetWidth;
+  host.classList.add('enter');
+  $$('#sideNav a,#bottomNav a').forEach(a=>{
+    if(a.dataset.id===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  });
+  $('#pageTitle').textContent=VIEWS[v].title;
+  document.title=`${VIEWS[v].title} · NEXUS`;
+  $('#announcer').textContent='Halaman '+VIEWS[v].title;
+  window.scrollTo(0,0);
+  tickClock();
+}
+function updateStatusBits(){
+  const l=$('#storageLabel');if(l)l.textContent=storageOk?'Data lokal':'Data tidak tersimpan';
+}
+function tickClock(){
+  const g=$('#greet');
+  if(!g)return;
+  const n=new Date();
+  const name=S.settings.name;
+  const txt=greetWord(n.getHours())+(name?`, ${name}`:'')+'.';
+  if(g.textContent!==txt)g.textContent=txt;
+  $('#clock').textContent=`${pad(n.getHours())}:${pad(n.getMinutes())}`;
+  $('#clockSec').textContent=`:${pad(n.getSeconds())}`;
+  const d=n.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  if($('#date').textContent!==d)$('#date').textContent=d;
+}
+setInterval(()=>{if(!document.hidden)tickClock();},1000);
+
+/* ---------- Build navigation ---------- */
+$('#sideNav').innerHTML=NAV.map(n=>`<a href="#/${n.id}" data-id="${n.id}">${ic(n.icon)}<span>${n.label}</span></a>`).join('');
+$('#bottomNav').innerHTML=NAV.map(n=>`<a href="#/${n.id}" data-id="${n.id}" aria-label="${n.label}">${ic(n.icon)}<span>${n.short}</span></a>`).join('');
+/* Pada rail tablet, label panjang dipersingkat via teks pendek */
+$$('#sideNav a').forEach((a,i)=>{a.title=NAV[i].label;});
+
+/* ==========================================================================
+   Event delegation
+   ========================================================================== */
+const ACTIONS={
+  'goto':el=>{location.hash='#/'+el.dataset.to;},
+  'new-task':()=>taskModal(),
+  'new-project':()=>projectModal(),
+  'new-note':()=>noteModal(),
+  'edit-project':el=>{const p=S.projects.find(x=>x.id===el.dataset.id);if(p)projectModal(p);},
+  'delete-project':el=>{
+    const p=S.projects.find(x=>x.id===el.dataset.id);if(!p)return;
+    openConfirm({title:'Hapus proyek?',message:`Proyek <b>${esc(p.name)}</b> akan dihapus. Tugas terkait tidak ikut dihapus, hanya dilepas dari proyek.`,
+      onConfirm(){S.projects=S.projects.filter(x=>x.id!==p.id);S.tasks.forEach(t=>{if(t.projectId===p.id)t.projectId='';});commit(`Proyek dihapus: ${p.name}`,'project');toast('Proyek dihapus');}});
+  },
+  'proj-filter':el=>{ui.projFilter=el.dataset.v;VIEWS.projects.update();},
+  'toggle-task':el=>{
+    const t=S.tasks.find(x=>x.id===el.dataset.id);if(!t)return;
+    t.done=!t.done;commit(`${t.done?'Tugas selesai':'Tugas dibuka kembali'}: ${t.title}`,'task');
+  },
+  'edit-task':el=>{const t=S.tasks.find(x=>x.id===el.dataset.id);if(t)taskModal(t);},
+  'delete-task':el=>{
+    const t=S.tasks.find(x=>x.id===el.dataset.id);if(!t)return;
+    openConfirm({title:'Hapus tugas?',message:`Tugas <b>${esc(t.title)}</b> akan dihapus permanen.`,
+      onConfirm(){S.tasks=S.tasks.filter(x=>x.id!==t.id);commit(`Tugas dihapus: ${t.title}`,'task');toast('Tugas dihapus');}});
+  },
+  'clear-done':()=>{
+    const n=S.tasks.filter(t=>t.done).length;
+    if(!n){toast('Tidak ada tugas selesai.');return;}
+    openConfirm({title:'Hapus tugas selesai?',message:`${n} tugas yang sudah selesai akan dihapus permanen.`,
+      onConfirm(){S.tasks=S.tasks.filter(t=>!t.done);commit(`${n} tugas selesai dihapus`,'task');toast('Tugas selesai dihapus');}});
+  },
+  'task-status':el=>{ui.taskStatus=el.dataset.v;VIEWS.tasks.update();},
+  'task-prio':el=>{ui.taskPrio=el.dataset.v;VIEWS.tasks.update();},
+  'edit-note':el=>{const n=S.notes.find(x=>x.id===el.dataset.id);if(n)noteModal(n);},
+  'delete-note':el=>{
+    const n=S.notes.find(x=>x.id===el.dataset.id);if(!n)return;
+    openConfirm({title:'Hapus catatan?',message:`Catatan <b>${esc(n.title)}</b> akan dihapus permanen.`,
+      onConfirm(){S.notes=S.notes.filter(x=>x.id!==n.id);commit(`Catatan dihapus: ${n.title}`,'note');toast('Catatan dihapus');}});
+  },
+  'note-cat':el=>{ui.noteCat=el.dataset.v;VIEWS.knowledge.update();},
+  'chat-chip':el=>sendChat(el.dataset.text),
+  'mic-pill':()=>{if(Voice.on)Voice.disable('user');else location.hash='#/command';},
+  'voice-toggle':()=>{if(Voice.on)Voice.disable('user');else Voice.enable();},
+  'voice-stop':()=>Voice.disable('user'),
+  'voice-ptt':()=>Voice.ptt(),
+  'voice-stop-speak':()=>Voice.stopSpeaking(),
+  'voice-retry':()=>Voice.retry(),
+  'voice-help':()=>Voice.helpModal(),
+  'voice-test':()=>Voice.test(),
+  'voice-diag':()=>{Voice.refreshVoices();Voice.renderSettings();},
+  'voice-revoke':()=>Voice.revoke(),
+  'voice-textonly':()=>Voice.setSetting('textOnly',!Voice.S.textOnly),
+  'chat-clear':()=>{
+    if(!S.chat.length){toast('Percakapan sudah kosong.');return;}
+    openConfirm({title:'Hapus percakapan?',message:'Seluruh riwayat percakapan sementara akan dihapus dari perangkat ini.',confirmLabel:'Hapus',
+      onConfirm(){S.chat=[];commit('Percakapan dihapus','chat');toast('Percakapan dihapus');}});
+  },
+  'export':()=>{
+    const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=`nexus-backup-${today()}.json`;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    toast('Backup diekspor');
+  },
+  'import':()=>{$('#importFile').click();},
+  'reset':()=>openConfirm({title:'Reset semua data?',message:'Semua proyek, tugas, catatan, dan percakapan akan dihapus lalu dikembalikan ke data awal. Tindakan ini tidak dapat dibatalkan — pertimbangkan ekspor backup dulu.',confirmLabel:'Reset',
+    onConfirm(){S=seed();ui.projFilter=ui.taskStatus=ui.taskPrio=ui.noteCat='all';ui.noteQ='';save();refresh();toast('Data dikembalikan ke awal');}})
+};
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-modal-close]')){closeModal();return;}
+  if(e.target.classList&&e.target.classList.contains('backdrop')){closeModal();return;}
+  const el=e.target.closest('[data-act]');
+  if(el&&ACTIONS[el.dataset.act])ACTIONS[el.dataset.act](el,e);
+});
+document.addEventListener('submit',e=>{
+  const f=e.target;
+  if(f.id==='taskForm'){
+    e.preventDefault();
+    const d=Object.fromEntries(new FormData(f));d.title=(d.title||'').trim();
+    if(!d.title){toast('Judul tugas tidak boleh kosong.','err');$('input[name=title]',f).focus();return;}
+    addTask(d);commit();f.reset();toast('Tugas ditambahkan');
+    if(matchMedia('(pointer:fine)').matches)$('input[name=title]',f).focus();
+  }else if(f.id==='chatForm'){
+    e.preventDefault();
+    const inp=$('#chatInput');const v=inp.value;
+    if(!v.trim())return;
+    inp.value='';inp.style.height='auto';
+    sendChat(v);
+  }else if(f.id==='heroCmd'){
+    e.preventDefault();
+    const v=new FormData(f).get('q').trim();
+    if(!v){toast('Ketik perintah terlebih dahulu.','err');return;}
+    ui.pendingChat=v;location.hash='#/command';
+  }else if(f.id==='profileForm'){
+    e.preventDefault();
+    S.settings.name=String(new FormData(f).get('name')||'').trim().slice(0,40);
+    commit('Preferensi disimpan','system');toast('Preferensi disimpan');
+  }
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.matches&&t.matches('input[type=range][data-range-out]')){$('#'+t.dataset.rangeOut).textContent=t.value+'%';}
+  else if(t.id==='chatInput'){t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px';}
+  else if(t.id==='noteSearch'){ui.noteQ=t.value.trim();VIEWS.knowledge.update();}
+  else if(t.dataset&&t.dataset.vout){$('#'+t.dataset.vout).textContent=(+t.value).toFixed(2);}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;if(!t.dataset)return;
+  if(t.dataset.vset){Voice.setSetting(t.dataset.vset,t.type==='checkbox'?t.checked:(t.type==='range'?+t.value:t.value));}
+  else if(t.dataset.vvoice){Voice.setVoicePref(t.dataset.vvoice,t.value);}
+});
+document.addEventListener('keydown',e=>{
+  if(e.target.id==='chatInput'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){
+    e.preventDefault();const f=e.target.form;if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));
+  }
+  if(!modalEl)return;
+  if(e.key==='Escape'){closeModal();return;}
+  if(e.key==='Tab'){
+    const f=$$('button,input,select,textarea,[href]',modalEl).filter(x=>!x.disabled);
+    if(!f.length)return;
+    const a=f[0],z=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}
+    else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}
+  }
+});
+/* Keyboard Android: sembunyikan bottom-nav saat mengetik di chat */
+document.addEventListener('focusin',e=>{if(e.target.id==='chatInput'&&matchMedia('(max-width:719px)').matches)document.body.classList.add('kb-open');});
+document.addEventListener('focusout',e=>{if(e.target.id==='chatInput')document.body.classList.remove('kb-open');});
+
+/* Import */
+$('#importFile').addEventListener('change',async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  try{
+    if(file.size>5*1024*1024)throw new Error('Berkas terlalu besar');
+    const data=sanitize(JSON.parse(await file.text()));
+    if(!data)throw new Error('Format tidak dikenali');
+    openConfirm({title:'Impor backup?',message:`Data saat ini akan diganti dengan isi berkas: <b>${data.projects.length}</b> proyek, <b>${data.tasks.length}</b> tugas, <b>${data.notes.length}</b> catatan.`,confirmLabel:'Impor',
+      onConfirm(){S=data;log('Backup diimpor','system');save();refresh();toast('Backup diimpor');}});
+  }catch(err){toast('Impor gagal: '+err.message,'err');}
+});
+
+/* Storage sync antar tab */
+window.addEventListener('storage',e=>{
+  if(e.key===KEY&&e.newValue){try{const s=sanitize(JSON.parse(e.newValue));if(s){S=s;refresh();}}catch(_){}}
+});
+
+/* ---------- Boot ---------- */
+window.addEventListener('hashchange',route);
+updateStatusBits();
+route();
+(function finishBoot(){
+  const done=()=>{const b=$('#boot');if(b){b.classList.add('done');setTimeout(()=>b.remove(),450);}};
+  if(document.readyState==='complete')setTimeout(done,750);
+  else window.addEventListener('load',()=>setTimeout(done,750));
+})();
+</script>
+</body>
+</html>
